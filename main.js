@@ -7,66 +7,119 @@ const rl = readline.createInterface({
   output: process.stdout
 });
 
-function menu() {
+// Wrap rl.question in a promise to use async/await
+function questionAsync(query) {
+  return new Promise(resolve => rl.question(query, resolve));
+}
+
+// Utility to print section header
+function printHeader(title) {
+  console.log(`\n===== ${title} =====`);
+}
+
+async function menu() {
+  printHeader('NodeVault');
   console.log(`
-===== NodeVault =====
 1. Add Record
 2. List Records
 3. Update Record
 4. Delete Record
-5. Exit
-=====================
-  `);
+5. Search Records
+6. Sort Records
+7. Export Vault Data
+8. View Vault Statistics
+9. Exit
+`);
 
-  rl.question('Choose option: ', ans => {
-    switch (ans.trim()) {
-      case '1':
-        rl.question('Enter name: ', name => {
-          rl.question('Enter value: ', value => {
-            db.addRecord({ name, value });
-            console.log('✅ Record added successfully!');
-            menu();
-          });
-        });
-        break;
+  const ans = await questionAsync('Choose option: ');
 
-      case '2':
-        const records = db.listRecords();
-        if (records.length === 0) console.log('No records found.');
-        else records.forEach(r => console.log(`ID: ${r.id} | Name: ${r.name} | Value: ${r.value}`));
-        menu();
-        break;
-
-      case '3':
-        rl.question('Enter record ID to update: ', id => {
-          rl.question('New name: ', name => {
-            rl.question('New value: ', value => {
-              const updated = db.updateRecord(Number(id), name, value);
-              console.log(updated ? '✅ Record updated!' : '❌ Record not found.');
-              menu();
-            });
-          });
-        });
-        break;
-
-      case '4':
-        rl.question('Enter record ID to delete: ', id => {
-          const deleted = db.deleteRecord(Number(id));
-          console.log(deleted ? '🗑️ Record deleted!' : '❌ Record not found.');
-          menu();
-        });
-        break;
-
-      case '5':
-        console.log('👋 Exiting NodeVault...');
-        rl.close();
-        break;
-
-      default:
-        console.log('Invalid option.');
-        menu();
+  switch (ans.trim()) {
+    case '1': {
+      const name = await questionAsync('Enter name: ');
+      const value = await questionAsync('Enter value: ');
+      const record = await db.addRecord({ name, value });
+      console.log(`\n Record added! ID: ${record._id} | Name: ${record.name}\n`);
+      break;
     }
-  });
+
+    case '2': {
+      const records = await db.listRecords();
+      if (!records.length) console.log('\nNo records found.\n');
+      else {
+        console.log('\n Records:');
+        records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value}`));
+        console.log('');
+      }
+      break;
+    }
+
+    case '3': {
+      const updateId = await questionAsync('Enter record ID to update: ');
+      const newName = await questionAsync('New name: ');
+      const newValue = await questionAsync('New value: ');
+      const updated = await db.updateRecord(updateId, newName, newValue);
+      console.log(updated ? `\n Record updated! ID: ${updated._id}\n` : '\n Record not found.\n');
+      break;
+    }
+
+    case '4': {
+      const deleteId = await questionAsync('Enter record ID to delete: ');
+      const deleted = await db.deleteRecord(deleteId);
+      console.log(deleted ? `\n Record deleted! ID: ${deleted._id}\n` : '\n Record not found.\n');
+      break;
+    }
+
+    case '5': {
+      const keyword = await questionAsync('Enter search keyword (ID or Name): ');
+      const results = await db.searchRecords(keyword);
+      if (!results.length) console.log('\nNo records found.\n');
+      else {
+        console.log(`\n Found ${results.length} record(s):`);
+        results.forEach((r, idx) => {
+          console.log(`${idx + 1}. ID: ${r._id} | Name: ${r.name} | Value: ${r.value}`);
+        });
+        console.log('');
+      }
+      break;
+    }
+
+    case '6': {
+      const field = await questionAsync('Sort by (name/date): ');
+      const order = await questionAsync('Order (asc/desc): ');
+      const sorted = await db.sortRecords(field.toLowerCase(), order.toLowerCase());
+      if (!sorted.length) console.log('\nNo records to sort.\n');
+      else {
+        console.log('\n📑 Sorted Records:');
+        sorted.forEach((r, idx) => {
+          console.log(`${idx + 1}. ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.created.toISOString()}`);
+        });
+        console.log('');
+      }
+      break;
+    }
+
+    case '7': {
+      await db.exportVaultData();
+      console.log('\n Vault data exported successfully!\n');
+      break;
+    }
+
+    case '8': {
+      await db.viewVaultStats();
+      break;
+    }
+
+    case '9':
+      console.log('\n👋 Exiting NodeVault...');
+      rl.close();
+      return;
+
+    default:
+      console.log('\n Invalid option.\n');
+  }
+
+  menu(); // show menu again
 }
 
 menu();
+
